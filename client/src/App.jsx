@@ -30,10 +30,10 @@ import { api, authStorage } from "./api";
 function greeting() {
   const h = new Date().getHours();
   return h < 12
-    ? "Good morning!"
+    ? "HEY!"
     : h < 18
-      ? "Good afternoon!"
-      : "Good evening!";
+      ? "HELLO!"
+      : "HII!";
 }
 
 export default function App() {
