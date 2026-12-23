@@ -11,13 +11,25 @@ import groupExpenseRoutes from "./routes/groupExpenses.js";
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-const origins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-  .split(",")
-  .map((origin) => origin.trim());
+const allowedOrigins =
+  process.env.NODE_ENV === "production"
+    ? [process.env.CLIENT_URL].filter(Boolean)
+    : [
+        "http://localhost:5173",
+        "http://localhost:5174",
+      ];
 
-app.use(cors({ origin: origins }));
-app.use(express.json());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
 
+      return callback(new Error("Not allowed by CORS"));
+    },
+  })
+);
 // Health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok" });

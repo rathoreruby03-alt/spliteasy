@@ -1,9 +1,18 @@
-import { LayoutDashboard, ReceiptText, Users, Wallet, Menu, X } from "lucide-react";
+import {
+  LayoutDashboard,
+  ReceiptText,
+  Users,
+  Wallet,
+  Menu,
+  X,
+  ArrowLeftRight,
+} from "lucide-react";
 
 const items = [
   { label: "Overview", icon: LayoutDashboard },
   { label: "Expenses", icon: ReceiptText },
   { label: "Members", icon: Users },
+  { label: "Settle Up", icon: ArrowLeftRight },
 ];
 
 export default function Sidebar({ active, onChange, open, onClose }) {

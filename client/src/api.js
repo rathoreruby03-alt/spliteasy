@@ -111,4 +111,8 @@ export const api = {
     request(`/groups/${groupId}/expenses/${expenseId}`, {
       method: "DELETE",
     }),
+
+      // Group settlements
+  getSettlements: (groupId) =>
+    request(`/groups/${groupId}/settlements`),
 };

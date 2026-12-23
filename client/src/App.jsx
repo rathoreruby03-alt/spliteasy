@@ -10,6 +10,7 @@ import {
   Bell,
   ArrowUpRight,
   ArrowDownRight,
+  ArrowRight,
   Sparkles,
   CalendarDays,
   LogOut,
@@ -45,6 +46,9 @@ export default function App() {
 
   const [members, setMembers] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [settlements, setSettlements] = useState(null);
+  const [settlementsLoading, setSettlementsLoading] = useState(false);
+  const [settlementsError, setSettlementsError] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -180,6 +184,26 @@ export default function App() {
       setLoading(false);
     }
   }, [selectedGroup]);
+  const loadSettlements = useCallback(async () => {
+  if (!selectedGroup) {
+    setSettlements(null);
+    return;
+  }
+
+  setSettlementsLoading(true);
+  setSettlementsError("");
+
+  try {
+    const data = await api.getSettlements(selectedGroup._id);
+    setSettlements(data);
+  } catch (error) {
+    setSettlementsError(
+      error.message || "Failed to load settlement details."
+    );
+  } finally {
+    setSettlementsLoading(false);
+  }
+}, [selectedGroup]);
 
   useEffect(() => {
     if (user && selectedGroup) {
@@ -189,6 +213,13 @@ export default function App() {
       setExpenses([]);
     }
   }, [user, selectedGroup, loadGroupData]);
+
+  // Fetch payment suggestions when the Settle Up page is opened.
+  useEffect(() => {
+    if (user && selectedGroup && active === "Settle Up") {
+      loadSettlements();
+    }
+  }, [user, selectedGroup, active, loadSettlements]);
 
   // Create a new group.
   async function createGroup(event) {
@@ -254,6 +285,7 @@ export default function App() {
     try {
       const created = await api.addExpense(selectedGroup._id, data);
       setExpenses((current) => [created, ...current]);
+      if (active === "Settle Up") await loadSettlements();
       notify("Expense added successfully.");
       return true;
     } catch (err) {
@@ -278,6 +310,7 @@ export default function App() {
         )
       );
 
+      if (active === "Settle Up") await loadSettlements();
       notify("Expense updated.");
       return true;
     } catch (err) {
@@ -296,6 +329,7 @@ export default function App() {
         current.filter((expense) => expense._id !== id)
       );
 
+      if (active === "Settle Up") await loadSettlements();
       notify("Expense deleted.");
     } catch (err) {
       notify(err.message, "error");
@@ -644,6 +678,147 @@ export default function App() {
                 Try again
               </button>
             </div>
+          ) : active === "Settle Up" ? (
+            <section className="settlements-page">
+              {settlementsLoading ? (
+                <div className="status-box" role="status">
+                  <div className="spinner" />
+                  <strong>Calculating settlements…</strong>
+                </div>
+              ) : settlementsError ? (
+                <div className="status-box status-error" role="alert">
+                  <strong>Couldn't load settlement details</strong>
+                  <p>{settlementsError}</p>
+                  <button className="primary-button" onClick={loadSettlements}>
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <section className="stats-grid">
+                    <StatCard
+                      icon={Wallet}
+                      label="Total group spending"
+                      value={formatCurrency(settlements?.totalSpent ?? 0)}
+                      note="Combined expenses so far"
+                      tone="green"
+                    />
+                    <StatCard
+                      icon={Users}
+                      label="Group members"
+                      value={settlements?.balances?.length ?? members.length}
+                      note="Sharing this group"
+                      tone="violet"
+                    />
+                    <StatCard
+                      icon={IndianRupee}
+                      label="Equal share per person"
+                      value={formatCurrency(settlements?.sharePerPerson ?? 0)}
+                      note="Total divided equally"
+                      tone="blue"
+                    />
+                    <StatCard
+                      icon={ReceiptText}
+                      label="Total transactions"
+                      value={expenseCount}
+                      note="Recorded expenses"
+                      tone="orange"
+                    />
+                  </section>
+
+                  <section className="content-grid">
+                    <div className="left-column">
+                      <section className="panel">
+                        <div className="panel-heading">
+                          <div>
+                            <h2>Suggested payments</h2>
+                            <p>Settle the group balance with these transfers.</p>
+                          </div>
+                          <span className="count-pill">
+                            {settlements?.payments?.length ?? 0} payments
+                          </span>
+                        </div>
+
+                        {!settlements?.payments?.length ? (
+                          <div className="empty-state">
+                            <div className="empty-icon">
+                              <Sparkles size={23} />
+                            </div>
+                            <strong>All settled</strong>
+                            <p>There are no outstanding payments for this group.</p>
+                          </div>
+                        ) : (
+                          <div className="settlement-payment-list">
+                            {settlements.payments.map((payment, index) => (
+                              <div className="settlement-payment-row" key={`${payment.from}-${payment.to}-${index}`}>
+                                <div className="settlement-payment-people">
+                                  <strong>{payment.from}</strong>
+                                  <ArrowRight size={17} aria-hidden="true" />
+                                  <strong>{payment.to}</strong>
+                                </div>
+                                <div className="settlement-payment-amount">
+                                  {formatCurrency(payment.amount)}
+                                </div>
+                                <p>
+                                  {payment.from} pays {payment.to}{" "}
+                                  {formatCurrency(payment.amount)}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    </div>
+
+                    <div className="right-column">
+                      <section className="panel balance-panel">
+                        <div className="panel-heading">
+                          <div>
+                            <h2>Balance summary</h2>
+                            <p>Paid amount minus equal share.</p>
+                          </div>
+                        </div>
+
+                        <div className="balance-list">
+                          {(settlements?.balances ?? []).map((person) => {
+                            const positive = person.balance >= 0.005;
+                            const settled = Math.abs(person.balance) < 0.005;
+
+                            return (
+                              <div className="balance-row" key={person.member}>
+                                <div className={`balance-avatar ${positive || settled ? "balance-avatar-green" : "balance-avatar-red"}`}>
+                                  {person.member.slice(0, 1).toUpperCase()}
+                                </div>
+                                <div className="balance-person">
+                                  <strong>{person.member}</strong>
+                                  <small>
+                                    Paid {formatCurrency(person.paid)} ·{" "}
+                                    {settled ? "Settled" : positive ? "Gets back" : "Owes"}
+                                  </small>
+                                </div>
+                                <div className={`balance-value ${positive || settled ? "positive" : "negative"}`}>
+                                  {positive ? (
+                                    <ArrowUpRight size={15} />
+                                  ) : !settled ? (
+                                    <ArrowDownRight size={15} />
+                                  ) : null}
+                                  {formatCurrency(Math.abs(person.balance))}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="balance-note">
+                          <span className="note-dot" />
+                          Balances are calculated using an equal split across all members.
+                        </div>
+                      </section>
+                    </div>
+                  </section>
+                </>
+              )}
+            </section>
           ) : active === "Members" ? (
             <div className="single-panel">
               <MembersPanel
@@ -654,7 +829,7 @@ export default function App() {
                   ok: false,
                   message: "Member editing is not available in this version.",
                 })}
-                onRemove={() => {}}
+                onRemove={() => { }}
               />
             </div>
           ) : active === "Expenses" ? (
@@ -767,7 +942,7 @@ export default function App() {
                       ok: false,
                       message: "Member editing is not available in this version.",
                     })}
-                    onRemove={() => {}}
+                    onRemove={() => { }}
                   />
 
                   <section className="panel balance-panel">
@@ -785,11 +960,10 @@ export default function App() {
                         return (
                           <div className="balance-row" key={person._id}>
                             <div
-                              className={`balance-avatar ${
-                                positive
+                              className={`balance-avatar ${positive
                                   ? "balance-avatar-green"
                                   : "balance-avatar-red"
-                              }`}
+                                }`}
                             >
                               {person.name.slice(0, 1).toUpperCase()}
                             </div>
@@ -803,9 +977,8 @@ export default function App() {
                             </div>
 
                             <div
-                              className={`balance-value ${
-                                positive ? "positive" : "negative"
-                              }`}
+                              className={`balance-value ${positive ? "positive" : "negative"
+                                }`}
                             >
                               {positive ? (
                                 <ArrowUpRight size={15} />
