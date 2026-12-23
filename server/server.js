@@ -10,6 +10,7 @@ import groupExpenseRoutes from "./routes/groupExpenses.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+app.use(express.json());
 const allowedOrigins = [
   "https://spliteasy-nine-inky.vercel.app",
   "http://localhost:5173",
