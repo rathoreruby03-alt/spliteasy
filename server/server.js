@@ -10,14 +10,11 @@ import groupExpenseRoutes from "./routes/groupExpenses.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-
-const allowedOrigins =
-  process.env.NODE_ENV === "production"
-    ? [process.env.CLIENT_URL].filter(Boolean)
-    : [
-        "http://localhost:5173",
-        "http://localhost:5174",
-      ];
+const allowedOrigins = [
+  "https://spliteasy-nine-inky.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:5174",
+];
 
 app.use(
   cors({
@@ -26,6 +23,7 @@ app.use(
         return callback(null, true);
       }
 
+      console.error("Blocked by CORS:", origin);
       return callback(new Error("Not allowed by CORS"));
     },
   })
